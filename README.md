@@ -28,7 +28,8 @@ Mac (M5, Metal)                                             J4012
 conda activate genesis                                  # python 3.11, genesis-world 1.4.5
 cd ~/Work/unitree/go2_train
 python scripts/train.py --run smoke --iters 5 --envs 256   # starts at all? ~1 min
-python scripts/train.py --run go2_flat_v1                  # 1000 iterations, ~20-30 min
+python scripts/train.py --run go2_flat_v1                  # 1000 iterations, ~25-40 min
+python scripts/train.py --run v6 --iters 400 --resume logs/go2_flat_v5/model_1797.pt   # fine-tune
 python scripts/play.py --run go2_flat_v1 --cmd 0.5 0 0     # forward; --cmd 0 0 0.8 turns
 python scripts/export.py --run go2_flat_v1
 tensorboard --logdir logs                                  # rewards while it trains
@@ -78,7 +79,7 @@ around them, kp/kd +-20 %, floor friction down to 0.3. In Genesis:
 
 In unitree_mujoco (flat floor, go2_board's `tools/sim2sim_mujoco.py`) it
 walks: vx +0.56 / +1.04 / -0.54, vy +0.27, w +0.56 for 0.8, standing still,
-tilt under 5 deg. **This is the policy to use.**
+tilt under 5 deg.
 
 `go2_flat_v3` (1000 iterations, 35 min): v2 plus feet air time (+1.0),
 swing clearance at 8 cm (-1.0) and slip (-0.1). In Genesis it tracks every
@@ -90,6 +91,17 @@ did not: that scene has 8 cm bars at x = 1.2 and 1.6 m and stairs from
 2.3 m, and every forward run walked into the first bar. Found by starting
 MuJoCo from Genesis' recorded state and replaying the same targets: the
 two agree step for step until a foot meets the bar.
+
+`go2_flat_v4` (v2 + 400 iterations, `--resume`, 20 min): torsional friction
+at the feet, 0.02. In unitree_mujoco it turns no better than v2 (+0.56 for
+0.8): Genesis' 0.02 barely resists spin (v2 in Genesis: +0.77 at 0, +0.74
+at 0.02, +0.36 at 0.1), MuJoCo's 0.02 resists about as much as Genesis' 0.05.
+
+`go2_flat_v5` (v4 + 400 iterations, 19 min): torsional friction drawn from
+0.02-0.1 every second, one value for all envs. In unitree_mujoco: vx +0.53 /
++1.03 / -0.61, vy +0.28, **w +0.72 for 0.8**, standing still, tilt under
+4.5 deg; turning +0.97 with MuJoCo's torsional friction off, +0.62 on 0.8
+floor friction. **This is the policy to use.**
 
 ## What the board must copy
 

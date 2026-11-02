@@ -9,7 +9,8 @@ see NOTICE). What differs:
   - domain randomization: floor friction, trunk mass, pushes, sensor noise,
     joint armature / damping / friction, motor gains;
   - an ang_vel_xy penalty, and termination at 25 deg instead of 10;
-  - feet: air time, swing clearance and slip, so it steps instead of shuffling.
+  - feet: air time, swing clearance and slip rewards (off by default);
+  - torsional friction at the contacts, as unitree_mujoco's feet have.
 """
 import math
 
@@ -53,6 +54,7 @@ class Go2Env:
                 tolerance=1e-5,
                 batch_links_info=randomize,      # per-env trunk mass
                 batch_dofs_info=randomize,       # per-env joint dynamics and gains
+                enable_torsional_friction=True,
             ),
             vis_options=gs.options.VisOptions(rendered_envs_idx=[0]),
             viewer_options=gs.options.ViewerOptions(
@@ -77,6 +79,7 @@ class Go2Env:
         self.robot.set_dofs_armature([self.env_cfg["armature"]] * a, self.motors_dof_idx)
         self.robot.set_dofs_damping([self.env_cfg["joint_damping"]] * a, self.motors_dof_idx)
         self.robot.set_dofs_frictionloss([self.env_cfg["joint_frictionloss"]] * a, self.motors_dof_idx)
+        self.robot.set_friction_torsional(self.env_cfg["foot_friction_torsional"])
 
         self.calf_idx = [self.robot.get_link(f"{leg}_calf").idx_local for leg in LEGS]
         self.foot_offset = torch.tensor(FOOT_OFFSET, dtype=gs.tc_float, device=gs.device)
@@ -137,6 +140,8 @@ class Go2Env:
         ]).to(**f)
         self.base_mass = float(self.robot.get_links_mass([0])[0, 0]) if randomize else None
         self.push_steps = max(1, int(self.dr_cfg["push_interval_s"] / self.dt))
+        self.torsional_steps = max(1, int(self.dr_cfg.get("torsional_resample_s", 1.0) / self.dt))
+        self.steps = 0
 
         self.reward_functions, self.episode_sums = {}, {}
         for name in self.reward_scales:
@@ -223,6 +228,10 @@ class Go2Env:
             self.episode_length_buf % int(self.env_cfg["resampling_time_s"] / self.dt) == 0)
         if self.randomize:
             self._push()
+            self.steps += 1
+            if self.steps % self.torsional_steps == 0:
+                lo, hi = self.dr_cfg["foot_friction_torsional_range"]
+                self.robot.set_friction_torsional(float(lo + (hi - lo) * torch.rand(1)))
 
         self.reset_buf = self.episode_length_buf > self.max_episode_length
         self.reset_buf |= torch.abs(self.base_euler[:, 1]) > self.env_cfg["termination_if_pitch_greater_than"]

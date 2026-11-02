@@ -61,7 +61,8 @@ def spec(cfgs, run_name, iteration, samples):
             "w": cmd["ang_vel_range"],
         },
         "trained_dynamics": {
-            "nominal": {k: env[k] for k in ("tau_max", "armature", "joint_damping", "joint_frictionloss")},
+            "nominal": {k: env[k] for k in ("tau_max", "armature", "joint_damping", "joint_frictionloss",
+                                              "foot_friction_torsional") if k in env},
             "randomized": cfgs["domain_rand"] if cfgs.get("randomize", True) else None,
         },
         "samples": samples,

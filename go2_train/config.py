@@ -44,6 +44,10 @@ ENV = {
     "armature": 0.01,
     "joint_damping": 0.1,
     "joint_frictionloss": 0.2,
+    # The feet resist spinning on the floor (unitree_mujoco's foot: condim 6,
+    # torsional 0.02). Without it the policy learns to turn on frictionless
+    # pivots and turns at 70 % of its command there.
+    "foot_friction_torsional": 0.02,
 }
 
 OBS = {
@@ -73,11 +77,9 @@ REWARD = {
     "feet_clearance_target": 0.08,    # m of the foot's centre above the floor in swing
     "contact_force": 1.0,             # N on the calf link that counts as touching
     "reward_scales": {
-        # Step, don't shuffle: go2_flat_v2 slid its feet and, in unitree_mujoco,
-        # dragged its shins. Rewarded only while asked to move.
-        "feet_air_time": 1.0,
-        "feet_clearance": -1.0,
-        "feet_slip": -0.1,
+        # go2_flat_v3 had feet_air_time 1.0, feet_clearance -1.0, feet_slip -0.1:
+        # it tracked a little worse than v2 in unitree_mujoco, so they are off.
+        # The functions stay in env.py; add a scale here to turn one on.
         "tracking_lin_vel": 1.0,
         "tracking_ang_vel": 0.5,
         "lin_vel_z": -1.0,
@@ -105,6 +107,11 @@ DOMAIN_RAND = {
     "armature_range": [0.005, 0.03],
     "joint_damping_range": [0.0, 0.2],
     "joint_frictionloss_range": [0.0, 0.3],
+    # One value for every env (Genesis sets it per geom, not per env), drawn
+    # again every second. 0.02 here resists spin less than unitree_mujoco's
+    # 0.02 does (v2 turns 0.74 vs 0.56 of 0.8); 0.1 resists more (0.36).
+    "foot_friction_torsional_range": [0.02, 0.1],
+    "torsional_resample_s": 1.0,
     # Per env, all joints: the motors' gains are not exactly what is sent.
     "kp_scale": [0.8, 1.2],
     "kd_scale": [0.8, 1.2],
