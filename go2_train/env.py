@@ -4,7 +4,10 @@ Adapted from Genesis' examples/locomotion/go2_env.py (v1.4.5, Apache-2.0,
 see NOTICE). What differs:
   - joint order and every number come from config.py;
   - commands cover vx, vy and w, and some are "stand still";
-  - domain randomization: floor friction, trunk mass, pushes, sensor noise;
+  - the leg joints' armature, damping, friction and torque limits are the
+    Go2's (unitree_mujoco's model), not Genesis' defaults;
+  - domain randomization: floor friction, trunk mass, pushes, sensor noise,
+    joint armature / damping / friction, motor gains;
   - an ang_vel_xy penalty, and termination at 25 deg instead of 10.
 """
 import math
@@ -48,6 +51,7 @@ class Go2Env:
                 max_collision_pairs=20,
                 tolerance=1e-5,
                 batch_links_info=randomize,      # per-env trunk mass
+                batch_dofs_info=randomize,       # per-env joint dynamics and gains
             ),
             vis_options=gs.options.VisOptions(rendered_envs_idx=[0]),
             viewer_options=gs.options.ViewerOptions(
@@ -66,6 +70,12 @@ class Go2Env:
         self.actions_dof_idx = torch.argsort(self.motors_dof_idx)
         self.robot.set_dofs_kp([self.env_cfg["kp"]] * self.num_actions, self.motors_dof_idx)
         self.robot.set_dofs_kv([self.env_cfg["kd"]] * self.num_actions, self.motors_dof_idx)
+        tau = torch.tensor(self.env_cfg["tau_max"], dtype=gs.tc_float, device=gs.device)
+        self.robot.set_dofs_force_range(-tau, tau, self.motors_dof_idx)
+        a = self.num_actions
+        self.robot.set_dofs_armature([self.env_cfg["armature"]] * a, self.motors_dof_idx)
+        self.robot.set_dofs_damping([self.env_cfg["joint_damping"]] * a, self.motors_dof_idx)
+        self.robot.set_dofs_frictionloss([self.env_cfg["joint_frictionloss"]] * a, self.motors_dof_idx)
 
         self.global_gravity = torch.tensor([0.0, 0.0, -1.0], dtype=gs.tc_float, device=gs.device)
         self.init_base_pos = torch.tensor(self.env_cfg["base_init_pos"], dtype=gs.tc_float, device=gs.device)
@@ -154,6 +164,12 @@ class Go2Env:
         self.robot.set_friction_ratio(_rand(lo, hi, (k, 1)).repeat(1, nl), list(range(nl)), idx)
         lo, hi = self.dr_cfg["base_mass_shift"]
         self.robot.set_links_mass(self.base_mass + _rand(lo, hi, (k, 1)), [0], idx)
+        a, dofs = self.num_actions, self.motors_dof_idx
+        self.robot.set_dofs_armature(_rand(*self.dr_cfg["armature_range"], (k, a)), dofs, idx)
+        self.robot.set_dofs_damping(_rand(*self.dr_cfg["joint_damping_range"], (k, a)), dofs, idx)
+        self.robot.set_dofs_frictionloss(_rand(*self.dr_cfg["joint_frictionloss_range"], (k, a)), dofs, idx)
+        self.robot.set_dofs_kp(self.env_cfg["kp"] * _rand(*self.dr_cfg["kp_scale"], (k, 1)).repeat(1, a), dofs, idx)
+        self.robot.set_dofs_kv(self.env_cfg["kd"] * _rand(*self.dr_cfg["kd_scale"], (k, 1)).repeat(1, a), dofs, idx)
 
     def _push(self):
         mask = (self.episode_length_buf % self.push_steps == 0) & (self.episode_length_buf > 0)

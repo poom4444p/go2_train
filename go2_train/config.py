@@ -37,6 +37,13 @@ ENV = {
     "action_scale": 0.25,
     "simulate_action_latency": True,           # sim applies the previous action
     "clip_actions": 100.0,
+    # The leg joints' dynamics, nominal. Genesis' own defaults (armature 0.1,
+    # no damping or friction, calf limit 35.55 N*m) are not the Go2's: a policy
+    # trained on them spins in unitree_mujoco, whose Go2 model these copy.
+    "tau_max": [23.7, 23.7, 45.43] * 4,       # go2_board's TAU_MAX
+    "armature": 0.01,
+    "joint_damping": 0.1,
+    "joint_frictionloss": 0.2,
 }
 
 OBS = {
@@ -79,10 +86,17 @@ COMMAND = {
 }
 
 DOMAIN_RAND = {
-    "friction_range": [0.5, 1.25],     # ratio on every link's geoms
+    "friction_range": [0.3, 1.25],     # ratio on every link's geoms (unitree_mujoco: 0.4)
     "base_mass_shift": [-1.0, 2.0],    # kg on the trunk (6.92 kg); the Mid-360 and J4012 ride there
     "push_interval_s": 8.0,
     "push_vel_xy": 0.5,                # m/s added to the trunk
+    # Per env, per joint.
+    "armature_range": [0.005, 0.03],
+    "joint_damping_range": [0.0, 0.2],
+    "joint_frictionloss_range": [0.0, 0.3],
+    # Per env, all joints: the motors' gains are not exactly what is sent.
+    "kp_scale": [0.8, 1.2],
+    "kd_scale": [0.8, 1.2],
 }
 
 TRAIN = {

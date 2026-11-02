@@ -60,6 +60,10 @@ def spec(cfgs, run_name, iteration, samples):
             "vy": cmd["lin_vel_y_range"],
             "w": cmd["ang_vel_range"],
         },
+        "trained_dynamics": {
+            "nominal": {k: env[k] for k in ("tau_max", "armature", "joint_damping", "joint_frictionloss")},
+            "randomized": cfgs["domain_rand"] if cfgs.get("randomize", True) else None,
+        },
         "samples": samples,
     }
 

@@ -59,7 +59,26 @@ Genesis, no noise, 10 s at each command, after the first 2 s:
 | 0, 0, 0.8 | w +0.80 | 0 | 1.8 deg |
 | 0, 0, 0 | 0.00, 0.00, 0.01 | 0 | 2.4 deg |
 
-Same simulator it trained in: says nothing yet about MuJoCo or the dog.
+Same simulator it trained in. In unitree_mujoco (go2_board's
+`tools/sim2sim_mujoco.py`) it stays up but spins at -0.6 rad/s whatever it
+is told: Genesis' default joint armature (0.1) is ten times the Go2 model's.
+
+`go2_flat_v2` (1000 iterations, 37 min): the leg joints' armature, damping,
+friction and torque limits set to unitree_mujoco's Go2 and randomized
+around them, kp/kd +-20 %, floor friction down to 0.3. In Genesis:
+
+| Command (vx, vy, w) | Got | Falls | Max tilt |
+|---|---|---|---|
+| 0.5, 0, 0 | vx +0.54 | 0 | 1.9 deg |
+| 1.0, 0, 0 | vx +1.02 | 0 | 1.8 deg |
+| -0.5, 0, 0 | vx -0.48 | 0 | 1.0 deg |
+| 0, 0.3, 0 | vy +0.32 | 0 | 4.2 deg |
+| 0, 0, 0.8 | w +0.77 | 0 | 3.6 deg |
+| 0, 0, 0 | 0.00, 0.00, 0.00 | 0 | 4.3 deg |
+
+In unitree_mujoco it no longer spins, but does not move either (|v| < 0.06
+for every command), tilting to 30 deg: the front shins drag on the floor
+within 2 s of walking. Not ready.
 
 ## What the board must copy
 
@@ -83,6 +102,7 @@ Same simulator it trained in: says nothing yet about MuJoCo or the dog.
 
 - Joint-level randomization (kp, kd, motor strength, encoder offsets).
 - Rough terrain or stairs: flat floor only.
-- A feet-air-time reward; without it the gait may shuffle.
+- A feet-air-time / foot-clearance reward: without one the gait shuffles,
+  and a shuffle depends on contact details that differ between simulators.
 - Sim-to-sim: running the exported policy in unitree_mujoco through
   go2_board before the real dog.

@@ -45,3 +45,14 @@ def test_cfgs_are_copies():
     a = config.get_cfgs("x")
     a["reward"]["reward_scales"]["tracking_lin_vel"] = 99
     assert config.get_cfgs("y")["reward"]["reward_scales"]["tracking_lin_vel"] == 1.0
+
+
+def test_joint_dynamics_are_the_go2s_not_genesis_defaults():
+    e, r = config.ENV, config.DOMAIN_RAND
+    assert e["tau_max"] == [23.7, 23.7, 45.43] * 4
+    assert e["armature"] < 0.05                       # Genesis' default is 0.1
+    for key, nominal in (("armature_range", e["armature"]), ("joint_damping_range", e["joint_damping"]),
+                         ("joint_frictionloss_range", e["joint_frictionloss"])):
+        lo, hi = r[key]
+        assert lo <= nominal <= hi, key
+    assert r["friction_range"][0] <= 0.4              # unitree_mujoco's foot friction
