@@ -80,6 +80,21 @@ In unitree_mujoco it no longer spins, but does not move either (|v| < 0.06
 for every command), tilting to 30 deg: the front shins drag on the floor
 within 2 s of walking. Not ready.
 
+`go2_flat_v3` (1000 iterations, 35 min): v2 plus feet air time (+1.0),
+swing clearance at 8 cm (-1.0) and slip (-0.1). In Genesis it tracks every
+command (vx +0.48 / +1.00 / -0.48, vy +0.25, w +0.78, standing still) without
+a fall; air time stays below its 0.5 s target (the reward ends at -0.05).
+In unitree_mujoco it barely moves at 0.5 m/s and falls at 1.0 m/s.
+
+What has been ruled out as the cause, with go2_board's
+`tools/sim2sim_mujoco.py` and side-by-side checks:
+- the board's observation: matches Genesis' to 1e-7 from the same state;
+- the joints' response: with the base held, a 0.3 rad step on thigh and
+  calf follows the same curve in both (within 0.03 rad over 200 ms);
+- MuJoCo's foot friction (0.4 vs 1.0), its torsional/rolling friction
+  (condim 6 vs 3), joint friction, and self-collision: none changes it.
+Left: the contact model itself, and the two models' mass and geometry.
+
 ## What the board must copy
 
 `policy_spec.json` holds all of it; the board reads it, never these notes.

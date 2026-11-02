@@ -8,7 +8,8 @@ see NOTICE). What differs:
     Go2's (unitree_mujoco's model), not Genesis' defaults;
   - domain randomization: floor friction, trunk mass, pushes, sensor noise,
     joint armature / damping / friction, motor gains;
-  - an ang_vel_xy penalty, and termination at 25 deg instead of 10.
+  - an ang_vel_xy penalty, and termination at 25 deg instead of 10;
+  - feet: air time, swing clearance and slip, so it steps instead of shuffling.
 """
 import math
 
@@ -18,7 +19,7 @@ from tensordict import TensorDict
 import genesis as gs
 from genesis.utils.geom import inv_quat, quat_to_xyz, transform_by_quat, transform_quat_by_quat
 
-from go2_train.config import POLICY_DT, SUBSTEPS
+from go2_train.config import FOOT_OFFSET, LEGS, POLICY_DT, SUBSTEPS
 
 
 def _rand(lower, upper, shape):
@@ -77,6 +78,9 @@ class Go2Env:
         self.robot.set_dofs_damping([self.env_cfg["joint_damping"]] * a, self.motors_dof_idx)
         self.robot.set_dofs_frictionloss([self.env_cfg["joint_frictionloss"]] * a, self.motors_dof_idx)
 
+        self.calf_idx = [self.robot.get_link(f"{leg}_calf").idx_local for leg in LEGS]
+        self.foot_offset = torch.tensor(FOOT_OFFSET, dtype=gs.tc_float, device=gs.device)
+
         self.global_gravity = torch.tensor([0.0, 0.0, -1.0], dtype=gs.tc_float, device=gs.device)
         self.init_base_pos = torch.tensor(self.env_cfg["base_init_pos"], dtype=gs.tc_float, device=gs.device)
         self.init_base_quat = torch.tensor(self.env_cfg["base_init_quat"], dtype=gs.tc_float, device=gs.device)
@@ -114,6 +118,13 @@ class Go2Env:
         self.dof_vel = torch.zeros((n, a), **f)
         self.extras = {}
         self.fixed_command = None
+        nf = len(LEGS)
+        self.foot_pos = torch.zeros((n, nf, 3), **f)
+        self.last_foot_pos = torch.zeros((n, nf, 3), **f)
+        self.foot_vel = torch.zeros((n, nf, 3), **f)
+        self.contact = torch.zeros((n, nf), dtype=torch.bool, device=gs.device)
+        self.last_contact = torch.zeros((n, nf), dtype=torch.bool, device=gs.device)
+        self.feet_air_time = torch.zeros((n, nf), **f)
 
         noise = self.obs_cfg["noise"]
         self.noise_vec = torch.cat([
@@ -200,6 +211,7 @@ class Go2Env:
         self.projected_gravity = transform_by_quat(self.global_gravity, inv_base_quat)
         self.dof_pos = self.robot.get_dofs_position(self.motors_dof_idx)
         self.dof_vel = self.robot.get_dofs_velocity(self.motors_dof_idx)
+        self._update_feet()
 
         self.rew_buf.zero_()
         for name, fn in self.reward_functions.items():
@@ -221,7 +233,21 @@ class Go2Env:
         self._reset_idx(self.reset_buf)
         self._update_observation()
         self.last_actions.copy_(self.actions)
+        self.last_contact.copy_(self.contact)
+        self.last_foot_pos.copy_(self.foot_pos)
         return self.get_observations(), self.rew_buf, self.reset_buf, self.extras
+
+    def _update_feet(self):
+        calf_pos = self.robot.get_links_pos(self.calf_idx)
+        calf_quat = self.robot.get_links_quat(self.calf_idx)
+        self.foot_pos = calf_pos + transform_by_quat(self.foot_offset.expand_as(calf_pos), calf_quat)
+        fresh = (self.episode_length_buf <= 1)[:, None, None]       # no velocity across a reset
+        self.foot_vel = torch.where(fresh, 0.0, (self.foot_pos - self.last_foot_pos) / self.dt)
+        force = self.robot.get_links_net_contact_force()[:, self.calf_idx, 2]
+        self.contact = force > self.reward_cfg["contact_force"]
+
+    def _moving(self):
+        return (torch.linalg.norm(self.commands[:, :2], dim=1) + torch.abs(self.commands[:, 2])) > 0.1
 
     def get_observations(self):
         return TensorDict({"policy": self.obs_buf}, batch_size=[self.num_envs])
@@ -251,6 +277,9 @@ class Go2Env:
             buf.masked_fill_(m, 0.0)
         self.episode_length_buf.masked_fill_(envs_idx, 0)
         self.reset_buf.masked_fill_(envs_idx, True)
+        self.feet_air_time.masked_fill_(m, 0.0)
+        self.contact.masked_fill_(m, True)
+        self.last_contact.masked_fill_(m, True)
 
         n = envs_idx.sum()
         self.extras["episode"] = {}
@@ -292,3 +321,23 @@ class Go2Env:
 
     def _reward_base_height(self):
         return torch.square(self.base_pos[:, 2] - self.reward_cfg["base_height_target"])
+
+    def _reward_feet_air_time(self):
+        # legged_gym's: on touchdown, air time beyond the target is rewarded,
+        # short hops are penalized.
+        contact = self.contact | self.last_contact
+        first = (self.feet_air_time > 0) & contact
+        self.feet_air_time += self.dt
+        rew = torch.sum((self.feet_air_time - self.reward_cfg["feet_air_time_target"]) * first, dim=1)
+        self.feet_air_time *= ~contact
+        return rew * self._moving()
+
+    def _reward_feet_clearance(self):
+        # A foot moving sideways should be up at the target height.
+        err = torch.square(self.foot_pos[..., 2] - self.reward_cfg["feet_clearance_target"])
+        speed = torch.linalg.norm(self.foot_vel[..., :2], dim=-1)
+        return torch.sum(err * torch.sqrt(speed + 1e-6), dim=1) * self._moving()
+
+    def _reward_feet_slip(self):
+        speed2 = torch.sum(torch.square(self.foot_vel[..., :2]), dim=-1)
+        return torch.sum(speed2 * self.contact, dim=1)

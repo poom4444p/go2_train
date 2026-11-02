@@ -63,10 +63,21 @@ OBS_LAYOUT = [
 ]
 OBS_SIZE = sum(n for _, n in OBS_LAYOUT)
 
+FOOT_OFFSET = [0.0, 0.0, -0.213]   # the foot's centre in its calf link's frame (go2.xml, the URDF)
+FOOT_RADIUS = 0.022
+
 REWARD = {
     "tracking_sigma": 0.25,
     "base_height_target": 0.3,
+    "feet_air_time_target": 0.5,      # s; legged_gym's
+    "feet_clearance_target": 0.08,    # m of the foot's centre above the floor in swing
+    "contact_force": 1.0,             # N on the calf link that counts as touching
     "reward_scales": {
+        # Step, don't shuffle: go2_flat_v2 slid its feet and, in unitree_mujoco,
+        # dragged its shins. Rewarded only while asked to move.
+        "feet_air_time": 1.0,
+        "feet_clearance": -1.0,
+        "feet_slip": -0.1,
         "tracking_lin_vel": 1.0,
         "tracking_ang_vel": 0.5,
         "lin_vel_z": -1.0,
