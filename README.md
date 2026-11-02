@@ -76,24 +76,20 @@ around them, kp/kd +-20 %, floor friction down to 0.3. In Genesis:
 | 0, 0, 0.8 | w +0.77 | 0 | 3.6 deg |
 | 0, 0, 0 | 0.00, 0.00, 0.00 | 0 | 4.3 deg |
 
-In unitree_mujoco it no longer spins, but does not move either (|v| < 0.06
-for every command), tilting to 30 deg: the front shins drag on the floor
-within 2 s of walking. Not ready.
+In unitree_mujoco (flat floor, go2_board's `tools/sim2sim_mujoco.py`) it
+walks: vx +0.56 / +1.04 / -0.54, vy +0.27, w +0.56 for 0.8, standing still,
+tilt under 5 deg. **This is the policy to use.**
 
 `go2_flat_v3` (1000 iterations, 35 min): v2 plus feet air time (+1.0),
 swing clearance at 8 cm (-1.0) and slip (-0.1). In Genesis it tracks every
-command (vx +0.48 / +1.00 / -0.48, vy +0.25, w +0.78, standing still) without
-a fall; air time stays below its 0.5 s target (the reward ends at -0.05).
-In unitree_mujoco it barely moves at 0.5 m/s and falls at 1.0 m/s.
+command; in unitree_mujoco a little worse than v2 (vx +0.43 for 0.5, vy
++0.16 for 0.3, w +0.49 for 0.8).
 
-What has been ruled out as the cause, with go2_board's
-`tools/sim2sim_mujoco.py` and side-by-side checks:
-- the board's observation: matches Genesis' to 1e-7 from the same state;
-- the joints' response: with the base held, a 0.3 rad step on thigh and
-  calf follows the same curve in both (within 0.03 rad over 200 ms);
-- MuJoCo's foot friction (0.4 vs 1.0), its torsional/rolling friction
-  (condim 6 vs 3), joint friction, and self-collision: none changes it.
-Left: the contact model itself, and the two models' mass and geometry.
+v3 was trained because v2 seemed to drag its shins in unitree_mujoco. It
+did not: that scene has 8 cm bars at x = 1.2 and 1.6 m and stairs from
+2.3 m, and every forward run walked into the first bar. Found by starting
+MuJoCo from Genesis' recorded state and replaying the same targets: the
+two agree step for step until a foot meets the bar.
 
 ## What the board must copy
 
@@ -117,7 +113,5 @@ Left: the contact model itself, and the two models' mass and geometry.
 
 - Joint-level randomization (kp, kd, motor strength, encoder offsets).
 - Rough terrain or stairs: flat floor only.
-- A feet-air-time / foot-clearance reward: without one the gait shuffles,
-  and a shuffle depends on contact details that differ between simulators.
 - Sim-to-sim: running the exported policy in unitree_mujoco through
   go2_board before the real dog.
