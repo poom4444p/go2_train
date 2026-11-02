@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "go2_train"
+version = "0.1.0"
+description = "Train the Go2's walking policy in Genesis, on the Mac; export it for go2_board"
+requires-python = ">=3.10"
+dependencies = ["genesis-world==1.4.5", "rsl-rl-lib>=5.0.0,<6", "tensorboard"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0.0"]
+
+[tool.setuptools]
+packages = ["go2_train"]

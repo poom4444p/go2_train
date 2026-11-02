@@ -1,0 +1,5 @@
+go2_train/env.py is adapted from Genesis, examples/locomotion/go2_env.py
+(https://github.com/Genesis-Embodied-AI/Genesis, tag v1.4.5),
+Copyright the Genesis authors, licensed under the Apache License 2.0
+(http://www.apache.org/licenses/LICENSE-2.0). Changes are listed at the top
+of that file.
