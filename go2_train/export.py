@@ -42,7 +42,7 @@ def spec(cfgs, run_name, iteration, samples):
             "scale": env["action_scale"],
             "clip": env["clip_actions"],
             # In training the sim applied the previous action, standing in for
-            # the real robot's own delay. The board applies the current one.
+            # the real robot's own delay. The board does the same if this is set.
             "trained_with_one_step_latency": env["simulate_action_latency"],
         },
         "observation": [
