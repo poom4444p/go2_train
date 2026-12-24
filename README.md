@@ -1,8 +1,11 @@
 # go2_train
 
-The Go2's walking policy, trained on the Mac: Genesis on Metal, PPO from
-rsl_rl. It never goes on the dog. What comes out is the files that
-go2_board's walking controller loads.
+This trains the walking policy of the guide dog in
+[cyberdog_jetson](https://github.com/poom4444p/cyberdog_jetson): Genesis on
+the Mac's GPU, with PPO from rsl_rl. The training code never goes on the dog.
+What comes out is the files that the walking controller in
+`cyberdog_jetson/go2_board` loads. The policy in use is `go2_flat_v5`.
+The training logs and models are not in this repo.
 
 ```
 Mac (M5, Metal)                                             J4012
@@ -26,7 +29,7 @@ Mac (M5, Metal)                                             J4012
 
 ```
 conda activate genesis                                  # python 3.11, genesis-world 1.4.5
-cd ~/Work/unitree/go2_train
+cd go2_train
 python scripts/train.py --run smoke --iters 5 --envs 256   # starts at all? ~1 min
 python scripts/train.py --run go2_flat_v1                  # 1000 iterations, ~25-40 min
 python scripts/train.py --run v6 --iters 400 --resume logs/go2_flat_v5/model_1797.pt   # fine-tune
@@ -119,11 +122,11 @@ floor friction. **This is the policy to use.**
   go2_board's STAND; WALK has to blend from one to the other before the
   policy takes over.
 - Training applied each action one step late, standing in for the real
-  robot's own delay. The board applies the current one.
+  robot's own delay. The board does the same when the spec says so
+  (`trained_with_one_step_latency`).
 
 ## Not yet
 
 - Joint-level randomization (kp, kd, motor strength, encoder offsets).
 - Rough terrain or stairs: flat floor only.
-- Sim-to-sim: running the exported policy in unitree_mujoco through
-  go2_board before the real dog.
+- The real dog: the policy has only walked in Genesis and MuJoCo.
